@@ -1,0 +1,228 @@
+{
+  "info": {
+    "_postman_id": "73af69a4-f204-4ae3-aa22-dbcce864f152",
+    "name": "EventHub FaaS",
+    "description": "Lokalni testni tok za EventHub Firebase Functions projekt. Zahteve zaženi po vrsti.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 Health",
+      "request": {
+        "method": "GET",
+        "url": "{{functionsBase}}/health"
+      }
+    },
+    {
+      "name": "02 Register",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  pm.environment.set('token', pm.response.json().idToken);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"returnSecureToken\": true\n}"
+        },
+        "url": "{{authBase}}:signUp?key=fake-api-key"
+      }
+    },
+    {
+      "name": "03 Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Login succeeded', function () { pm.response.to.have.status(200); });",
+              "pm.environment.set('token', pm.response.json().idToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"returnSecureToken\": true\n}"
+        },
+        "url": "{{authBase}}:signInWithPassword?key=fake-api-key"
+      }
+    },
+    {
+      "name": "04 Update profile",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"displayName\": \"Postman uporabnik\"\n}"
+        },
+        "url": "{{functionsBase}}/updateMyProfile"
+      }
+    },
+    {
+      "name": "05 Create event",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Event was created', function () { pm.response.to.have.status(201); });",
+              "pm.environment.set('eventId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Postman serverless meetup\",\n  \"description\": \"Dogodek, ustvarjen iz Postmana.\",\n  \"location\": \"Maribor\",\n  \"startsAt\": \"2030-06-01T18:00:00.000Z\",\n  \"capacity\": 25\n}"
+        },
+        "url": "{{functionsBase}}/createEvent"
+      }
+    },
+    {
+      "name": "06 List events",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{functionsBase}}/listEvents"
+      }
+    },
+    {
+      "name": "07 Create booking",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Booking was created', function () { pm.response.to.have.status(201); });",
+              "pm.environment.set('bookingId', pm.response.json().id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventId\": \"{{eventId}}\"\n}"
+        },
+        "url": "{{functionsBase}}/createBooking"
+      }
+    },
+    {
+      "name": "08 Upload PDF attachment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventId\": \"{{eventId}}\",\n  \"filename\": \"program.pdf\",\n  \"contentType\": \"application/pdf\",\n  \"contentBase64\": \"RXZlbnRIdWIgZGVtbyBwcm9ncmFt\"\n}"
+        },
+        "url": "{{functionsBase}}/uploadAttachment"
+      }
+    },
+    {
+      "name": "09 List my notifications",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{functionsBase}}/listMyNotifications"
+      }
+    },
+    {
+      "name": "10 Cancel booking",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"bookingId\": \"{{bookingId}}\"\n}"
+        },
+        "url": "{{functionsBase}}/cancelBooking"
+      }
+    }
+  ]
+}
+

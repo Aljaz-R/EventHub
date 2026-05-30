@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="sl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="EventHub - brezstrežniški sistem za organizacijo dogodkov."
+    />
+    <title>EventHub</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" v-cloak>
+      <header class="topbar">
+        <a class="brand" href="#" @click.prevent="activeTab = 'events'">
+          <span class="brand-mark">E</span>
+          <span>EventHub</span>
+        </a>
+        <div class="topbar-actions">
+          <span class="service-status" :class="{ online: backendOnline }">
+            <span class="status-dot"></span>
+            {{ backendOnline ? "API dosegljiv" : "Preverjam API" }}
+          </span>
+          <template v-if="user">
+            <span class="user-email">{{ user.email }}</span>
+            <button class="button ghost small" @click="logout">Odjava</button>
+          </template>
+        </div>
+      </header>
+
+      <main v-if="!authReady" class="centered">
+        <div class="loader"></div>
+        <p>Pripravljam EventHub ...</p>
+      </main>
+
+      <main v-else-if="!user" class="landing shell">
+        <section class="landing-copy">
+          <p class="eyebrow">SERVERLESS EVENT PLATFORM</p>
+          <h1>Dogodki, prijave in obvestila na enem mestu.</h1>
+          <p class="landing-lead">
+            EventHub je spletni vmesnik za brezstrežniško zaledje, izdelano s
+            Firebase Functions, Firestore, Storage in Pub/Sub.
+          </p>
+          <div class="feature-row">
+            <div>
+              <strong>5</strong>
+              <span>vrst dogodkov</span>
+            </div>
+            <div>
+              <strong>19</strong>
+              <span>FaaS funkcij</span>
+            </div>
+            <div>
+              <strong>100%</strong>
+              <span>serverless</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="auth-card card">
+          <p class="eyebrow">{{ authMode === "login" ? "DOBRODOŠLI NAZAJ" : "NOV RAČUN" }}</p>
+          <h2>{{ authMode === "login" ? "Prijava" : "Registracija" }}</h2>
+          <p class="muted">
+            Uporabljena je Firebase Authentication zaščita API klicev.
+          </p>
+          <form class="stack" @submit.prevent="submitAuth">
+            <label>
+              E-pošta
+              <input v-model.trim="authForm.email" type="email" required placeholder="ime@primer.si" />
+            </label>
+            <label>
+              Geslo
+              <input v-model="authForm.password" type="password" required minlength="6" placeholder="Najmanj 6 znakov" />
+            </label>
+            <button class="button primary" :disabled="busy.auth">
+              {{ busy.auth ? "Počakaj ..." : authMode === "login" ? "Prijavi se" : "Ustvari račun" }}
+            </button>
+          </form>
+          <button class="text-button" @click="toggleAuthMode">
+            {{ authMode === "login" ? "Še nimaš računa? Registriraj se." : "Račun že obstaja? Prijavi se." }}
+          </button>
+        </section>
+      </main>
+
+      <main v-else class="dashboard shell">
+        <section class="welcome">
+          <div>
+            <p class="eyebrow">EVENTHUB NADZORNA PLOŠČA</p>
+            <h1>Pozdravljen<span v-if="profile.displayName">, {{ profile.displayName }}</span>.</h1>
+            <p>Ustvari dogodek ali poišči nekaj zanimivega zase.</p>
+          </div>
+          <button class="button primary" @click="activeTab = 'create'">+ Nov dogodek</button>
+        </section>
+
+        <nav class="tabs" aria-label="Glavna navigacija">
+          <button :class="{ active: activeTab === 'events' }" @click="activeTab = 'events'">Dogodki</button>
+          <button :class="{ active: activeTab === 'bookings' }" @click="activeTab = 'bookings'">
+            Moje prijave <span class="count">{{ bookings.length }}</span>
+          </button>
+          <button :class="{ active: activeTab === 'notifications' }" @click="openNotifications">
+            Obvestila <span class="count">{{ notifications.length }}</span>
+          </button>
+          <button :class="{ active: activeTab === 'profile' }" @click="activeTab = 'profile'">Profil</button>
+        </nav>
+
+        <div v-if="notice.text" class="notice" :class="notice.type">
+          <span>{{ notice.text }}</span>
+          <button @click="notice.text = ''" aria-label="Zapri">×</button>
+        </div>
+
+        <section v-if="activeTab === 'events'" class="content-section">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">RAZISKOVANJE</p>
+              <h2>Prihajajoči dogodki</h2>
+            </div>
+            <button class="button ghost small" @click="loadEvents">Osveži</button>
+          </div>
+          <div v-if="!events.length" class="empty-state card">
+            <h3>Ni še dogodkov.</h3>
+            <p>Ustvari prvega in preizkusi Firestore sprožilec.</p>
+          </div>
+          <div class="event-grid">
+            <article v-for="event in events" :key="event.id" class="event-card card">
+              <div class="event-card-top">
+                <span class="date-badge">
+                  <strong>{{ day(event.startsAt) }}</strong>
+                  <span>{{ month(event.startsAt) }}</span>
+                </span>
+                <span v-if="event.organizerId === user.uid" class="pill">Tvoj dogodek</span>
+              </div>
+              <div>
+                <p class="eyebrow">{{ formatDate(event.startsAt) }}</p>
+                <h3>{{ event.title }}</h3>
+                <p class="muted event-description">{{ event.description || "Opis ni dodan." }}</p>
+              </div>
+              <div class="event-meta">
+                <span>{{ event.location }}</span>
+                <span>{{ event.bookedSeats || 0 }} / {{ event.capacity }} mest</span>
+              </div>
+              <button
+                class="button secondary"
+                :disabled="busy['booking-' + event.id] || isBooked(event.id) || isFull(event)"
+                @click="createBooking(event)"
+              >
+                {{ isBooked(event.id) ? "Že prijavljen/a" : isFull(event) ? "Dogodek je poln" : "Prijavi se" }}
+              </button>
+            </article>
+          </div>
+        </section>
+
+        <section v-if="activeTab === 'create'" class="content-section narrow">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">ORGANIZACIJA</p>
+              <h2>Ustvari nov dogodek</h2>
+            </div>
+          </div>
+          <form class="card form-card stack" @submit.prevent="createEvent">
+            <label>
+              Naslov dogodka
+              <input v-model.trim="eventForm.title" required maxlength="120" placeholder="Serverless delavnica" />
+            </label>
+            <label>
+              Opis
+              <textarea v-model.trim="eventForm.description" maxlength="1000" rows="4" placeholder="Kaj se bo dogajalo?"></textarea>
+            </label>
+            <div class="form-grid">
+              <label>
+                Lokacija
+                <input v-model.trim="eventForm.location" required maxlength="160" placeholder="Maribor" />
+              </label>
+              <label>
+                Kapaciteta
+                <input v-model.number="eventForm.capacity" required type="number" min="1" max="10000" />
+              </label>
+            </div>
+            <label>
+              Začetek dogodka
+              <input v-model="eventForm.startsAt" required type="datetime-local" />
+            </label>
+            <button class="button primary" :disabled="busy.createEvent">
+              {{ busy.createEvent ? "Ustvarjam ..." : "Ustvari dogodek" }}
+            </button>
+          </form>
+
+          <div class="card form-card upload-card">
+            <p class="eyebrow">CLOUD STORAGE</p>
+            <h3>Naloži priponko dogodka</h3>
+            <p class="muted">Organizator lahko doda PDF, PNG ali JPEG datoteko do velikosti 5 MB.</p>
+            <form class="stack" @submit.prevent="uploadAttachment">
+              <label>
+                Tvoj dogodek
+                <select v-model="attachmentForm.eventId" required>
+                  <option value="" disabled>Izberi dogodek</option>
+                  <option v-for="event in myEvents" :key="event.id" :value="event.id">{{ event.title }}</option>
+                </select>
+              </label>
+              <label>
+                Datoteka
+                <input required type="file" accept=".pdf,.png,.jpg,.jpeg" @change="selectAttachment" />
+              </label>
+              <button class="button secondary" :disabled="busy.attachment || !attachmentForm.file">
+                {{ busy.attachment ? "Nalagam ..." : "Naloži priponko" }}
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <section v-if="activeTab === 'bookings'" class="content-section">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">REZERVACIJE</p>
+              <h2>Moje prijave</h2>
+            </div>
+            <button class="button ghost small" @click="loadBookings">Osveži</button>
+          </div>
+          <div v-if="!bookings.length" class="empty-state card">
+            <h3>Nimaš še prijav.</h3>
+            <p>Na zavihku Dogodki izberi dogodek in rezerviraj mesto.</p>
+          </div>
+          <div class="list-stack">
+            <article v-for="booking in bookings" :key="booking.id" class="list-card card">
+              <div>
+                <span class="pill" :class="{ mutedPill: booking.status === 'cancelled' }">{{ booking.status }}</span>
+                <h3>{{ booking.eventTitle }}</h3>
+                <p class="muted">Rezervacija: {{ booking.id }}</p>
+              </div>
+              <button
+                v-if="booking.status !== 'cancelled'"
+                class="button danger small"
+                :disabled="busy['cancel-' + booking.id]"
+                @click="cancelBooking(booking)"
+              >
+                Prekliči
+              </button>
+            </article>
+          </div>
+        </section>
+
+        <section v-if="activeTab === 'notifications'" class="content-section">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">PUB/SUB</p>
+              <h2>Obvestila</h2>
+            </div>
+            <button class="button ghost small" @click="loadNotifications">Osveži</button>
+          </div>
+          <div v-if="!notifications.length" class="empty-state card">
+            <h3>Ni še obvestil.</h3>
+            <p>Po ustvarjanju dogodka ali prijave počakaj trenutek in osveži seznam.</p>
+          </div>
+          <div class="list-stack">
+            <article v-for="notification in notifications" :key="notification.id" class="notification card">
+              <span class="notification-icon">!</span>
+              <div>
+                <p>{{ notification.message }}</p>
+                <span class="muted">{{ formatDate(notification.createdAt) }}</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section v-if="activeTab === 'profile'" class="content-section narrow">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">FIREBASE AUTH</p>
+              <h2>Moj profil</h2>
+            </div>
+          </div>
+          <form class="card form-card stack" @submit.prevent="saveProfile">
+            <label>
+              E-pošta
+              <input :value="user.email" disabled />
+            </label>
+            <label>
+              Prikazno ime
+              <input v-model.trim="profileForm.displayName" required maxlength="100" placeholder="Ime in priimek" />
+            </label>
+            <button class="button primary" :disabled="busy.profile">
+              {{ busy.profile ? "Shranjujem ..." : "Shrani profil" }}
+            </button>
+          </form>
+        </section>
+      </main>
+
+      <footer>
+        <span>EventHub</span>
+        <span>Firebase Functions · Firestore · Storage · Pub/Sub</span>
+      </footer>
+    </div>
+
+    <script src="./config.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
+

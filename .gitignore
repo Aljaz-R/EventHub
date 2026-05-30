@@ -1,0 +1,12 @@
+node_modules/
+functions/node_modules/
+.firebase/
+.firebase-data/
+firebase-debug.log
+firestore-debug.log
+pubsub-debug.log
+ui-debug.log
+*.local
+.env
+.DS_Store
+
